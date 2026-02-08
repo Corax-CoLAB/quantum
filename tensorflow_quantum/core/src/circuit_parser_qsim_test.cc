@@ -1706,5 +1706,39 @@ TEST(QsimCircuitParserTest, ZBasisCircuitFromPauliTermEmpty) {
   ASSERT_EQ(test_circuit.gates.size(), 0);
 }
 
+TEST(QsimCircuitParserTest, InvalidControlQubitIndex) {
+  Program program_proto;
+  Circuit* circuit_proto = program_proto.mutable_circuit();
+  circuit_proto->set_scheduling_strategy(circuit_proto->MOMENT_BY_MOMENT);
+  Moment* moments_proto = circuit_proto->add_moments();
+
+  // Add gate.
+  Operation* operations_proto = moments_proto->add_operations();
+  Gate* gate_proto = operations_proto->mutable_gate();
+  gate_proto->set_id("I");
+
+  // Set the control args.
+  google::protobuf::Map<std::string, Arg>* args_proto =
+      operations_proto->mutable_args();
+  (*args_proto)["control_qubits"] = MakeControlArg("100");  // 100 >= num_qubits=2
+  (*args_proto)["control_values"] = MakeControlArg("0");
+
+  // Set the qubits.
+  Qubit* qubits_proto = operations_proto->add_qubits();
+  qubits_proto->set_id("0");
+
+  QsimCircuit test_circuit;
+  std::vector<qsim::GateFused<QsimGate>> fused_circuit;
+  SymbolMap empty_map;
+  std::vector<GateMetaData> metadata;
+
+  // This should return an error, but currently it returns OK.
+  // Passing 2 as num_qubits. Index 100 is invalid.
+  ASSERT_EQ(QsimCircuitFromProgram(program_proto, empty_map, 2, &test_circuit,
+                                   &fused_circuit, &metadata),
+            tensorflow::Status(absl::StatusCode::kInvalidArgument,
+                               "Control qubit index 100 is out of bounds for num_qubits=2"));
+}
+
 }  // namespace
 }  // namespace tfq
