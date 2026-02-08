@@ -114,6 +114,16 @@ inline Status ParseProtoControls(const Operation& op,
     // don't bother error checking since this is done earlier
     // in program_resolution.
     valid = absl::SimpleAtoi(tok, &tmp);
+    if (!valid) {
+      return Status(absl::StatusCode::kInvalidArgument,
+                    "Unparseable control qubit: " + std::string(tok));
+    }
+    if (tmp >= num_qubits) {
+      return Status(absl::StatusCode::kInvalidArgument,
+                    absl::StrCat("Control qubit index ", tmp,
+                                 " is out of bounds for num_qubits=",
+                                 num_qubits));
+    }
     control_qubits->push_back(num_qubits - tmp - 1);
   }
   control_values->reserve(control_v_toks.size());
